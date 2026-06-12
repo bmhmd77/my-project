@@ -1,0 +1,79 @@
+# ============================================================
+# MarketPlace Maroc — Docker Compose
+# Services: app (Laravel), db (MySQL 8), phpmyadmin
+# ============================================================
+
+
+services:
+  # ── Laravel Application ──────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: marketplace_app
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/var/www
+    environment:
+      - APP_ENV=local
+      - APP_DEBUG=true
+      - DB_CONNECTION=mysql
+      - DB_HOST=db
+      - DB_PORT=3306
+      - DB_DATABASE=easyshop
+      - DB_USERNAME=root
+      - DB_PASSWORD=root
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - marketplace_network
+
+  # ── MySQL 8.0 Database ───────────────────────────────────
+  db:
+    image: mysql:8.0
+    container_name: marketplace_db
+    restart: unless-stopped
+    ports:
+      - "3307:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: easyshop
+      MYSQL_ALLOW_EMPTY_PASSWORD: "no"
+    volumes:
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - marketplace_network
+
+  # ── phpMyAdmin GUI ───────────────────────────────────────
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin:latest
+    container_name: marketplace_phpmyadmin
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+      MYSQL_ROOT_PASSWORD: root
+    depends_on:
+      - db
+    networks:
+      - marketplace_network
+
+# ── Named Volumes ────────────────────────────────────────────
+volumes:
+  dbdata:
+    driver: local
+
+# ── Network ──────────────────────────────────────────────────
+networks:
+  marketplace_network:
+    driver: bridge
